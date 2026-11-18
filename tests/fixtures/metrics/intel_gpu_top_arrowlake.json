@@ -1,0 +1,54 @@
+[
+ {
+  "period": {
+   "duration": 14.219172,
+   "unit": "ms"
+  },
+  "frequency": {
+   "requested": 281.310332,
+   "actual": 70.327583,
+   "unit": "MHz"
+  },
+  "rc6": {
+   "value": 72.613391,
+   "unit": "%"
+  },
+  "power": {
+   "GPU": 0.579481,
+   "Package": 33.245064,
+   "unit": "W"
+  },
+  "engines": {
+   "Render/3D": {
+    "busy": 18.480767,
+    "sema": 0.0,
+    "wait": 0.0,
+    "unit": "%"
+   },
+   "Blitter": {
+    "busy": 0.0,
+    "sema": 0.0,
+    "wait": 0.0,
+    "unit": "%"
+   },
+   "Video": {
+    "busy": 0.0,
+    "sema": 0.0,
+    "wait": 0.0,
+    "unit": "%"
+   },
+   "VideoEnhance": {
+    "busy": 0.0,
+    "sema": 0.0,
+    "wait": 0.0,
+    "unit": "%"
+   },
+   "Compute": {
+    "busy": 0.0,
+    "sema": 0.0,
+    "wait": 0.0,
+    "unit": "%"
+   }
+  }
+ }
+]

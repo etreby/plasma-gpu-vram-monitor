@@ -1,0 +1,9 @@
+[
+ {"period": {"duration": 10.0, "unit": "ms"}, "engines": {}},
+ {"period": {"duration": 10.0, "unit": "ms"},
+  "engines": {"Render/3D": null, "Blitter": {"busy": 2.5}}},
+ {"period": {"duration": 10.0, "unit": "ms"},
+  "engines": {"Render/3D": {"busy": 7.25}},
+  "power": {"GPU": 0.9}, "frequency": {"actual": 300.0},
+  "rc6": {"value": 88.0}}
+ {"truncated mid object": {"unclosed
