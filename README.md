@@ -1,4 +1,4 @@
-# GPU & VRAM Monitor for KDE Plasma 5
+# GPU & VRAM Monitor for KDE Plasma
 
 A compact panel widget showing GPU core and VRAM temperatures, GPU load,
 and used/total VRAM. Hover for hotspot temperature and memory activity. Updates
@@ -9,7 +9,7 @@ process names, PIDs, GPU memory allocations and activity where the driver expose
 
 ## Screenshots
 
-Live captures on Plasma 5.27 with two RTX 3090 cards. The widget detects GPU
+Live captures on Plasma 5.27 with two RTX 3090 cards; the shared QML package also supports Plasma 6. The widget detects GPU
 labels automatically. Click it, or focus it and press Enter/Space, for details.
 
 ![GPU widget showing core and VRAM temperatures, GPU load and VRAM usage](docs/screenshots/gpu-widget.png)
@@ -38,12 +38,12 @@ open. Diagnostic reports continue to exclude process data.
 
 ## Requirements
 
-- Linux with **KDE Plasma 5.27**, Python 3.9+, and `kpackagetool5`.
+- Linux with KDE Plasma 5.27+ or Plasma 6, Python 3.9+, and `kpackagetool5` or `kpackagetool6`.
 - A Linux GPU driver exposing NVIDIA management telemetry or GPU-attached hwmon.
 - Optional NVIDIA direct thermals: the included root-owned sensor service.
 
 No gputemps, libpci, third-party Python packages, DKMS or /dev/mem dependency.
-**Plasma 6 is not supported.** Sensor availability depends on the GPU and driver.
+The widget uses one shared QML codebase on Plasma 5 and Plasma 6. Sensor availability depends on the GPU and driver.
 
 ## Hardware support
 
@@ -87,7 +87,7 @@ or restart your desktop. An existing applet may require your next login to pick
 up changed QML. The applet ID remains `local.gpu.monitor` for existing users.
 
 The standalone `.plasmoid` archive can also be installed with
-`kpackagetool5 --type Plasma/Applet --install gpu-vram-monitor-1.5.0.plasmoid`;
+`kpackagetool6 --type Plasma/Applet --install gpu-vram-monitor-1.5.0.plasmoid` on Plasma 6, or use `kpackagetool5` on Plasma 5;
 the Python helper is bundled inside the widget, so no separate helper installation
 is needed. A supported GPU driver is still required. Install the optional sensor service
 from the full source bundle for RTX 3090 VRAM/hotspot temperature:
@@ -134,7 +134,7 @@ Review the report and use our [hardware report form](https://github.com/etreby/p
 ## Remove
 
 ```sh
-kpackagetool5 --type Plasma/Applet --remove local.gpu.monitor
+kpackagetool6 --type Plasma/Applet --remove local.gpu.monitor  # use kpackagetool5 on Plasma 5
 rm ~/.local/bin/gpu-panel-data ~/.local/bin/gpu_tasks.py
 ```
 

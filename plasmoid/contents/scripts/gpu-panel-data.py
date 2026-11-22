@@ -71,6 +71,47 @@ def canonical_pci(value):
     return f'{int(match[1], 16):04x}:{match[2].lower()}:{match[3].lower()}.{match[4]}'
 
 
+def parse_intel_gpu_top(text):
+    """Parse intel_gpu_top -J stream; returns the newest complete sample."""
+    latest = None
+    decoder = json.JSONDecoder()
+    pos = 0
+    text = text or ''
+    while True:
+        pos = text.find('{', pos)
+        if pos < 0:
+            break
+        try:
+            obj, end = decoder.raw_decode(text, pos)
+        except ValueError:
+            pos += 1
+            continue
+        if isinstance(obj, dict) and 'engines' in obj:
+            latest = obj
+        pos = max(end, pos + 1)
+    if not latest:
+        return {}
+    engines = latest.get('engines') or {}
+    busy = [(e.get('busy'), n) for n, e in engines.items()
+            if isinstance(e, dict) and isinstance(e.get('busy'), (int, float))]
+    render = engines.get('Render/3D')
+    if isinstance(render, dict) and isinstance(render.get('busy'), (int, float)):
+        util = render['busy']
+    elif busy:
+        util = max(b for b, _ in busy)
+    else:
+        util = None
+    power = latest.get('power') or {}
+    freq = latest.get('frequency') or {}
+    rc6 = latest.get('rc6') or {}
+    return {
+        'util_pct': util,
+        'rc6_pct': rc6.get('value') if isinstance(rc6.get('value'), (int, float)) else None,
+        'power_w': power.get('GPU') if isinstance(power.get('GPU'), (int, float)) else None,
+        'freq_mhz': freq.get('actual') if isinstance(freq.get('actual'), (int, float)) else None,
+    }
+
+
 def nvidia_rows():
     try:
         output = run([
@@ -128,7 +169,7 @@ def nvidia_cards(cached):
         if tier not in ('verified', 'experimental', 'legacy-cache'):
             tier = 'unavailable'
         cards.append({
-            'index': index, 'driverIndex': index, 'driverBackend': 'nvidia-smi', 'id': bdf, 'vendor': 'NVIDIA', 'name': name,
+            'index': index, 'driverIndex': index, 'driverBackend': 'nvidia-smi', 'id': bdf, 'vendor': 'NVIDIA', 'name': name, 'sharedMemory': False,
             'core': thermal(row[7]), 'junction': junction,
             'vram': driver_vram if driver_vram is not None else cached_vram,
             'used': number(row[3]), 'total': number(row[4]),
@@ -242,6 +283,40 @@ def collect(with_processes=False, process_inventory=False):
                         if card['thermalSupport'] == 'unavailable':
                             card['thermalSupport'] = 'driver-provided'
         merged[card['id']] = card
+    # Intel iGPU: enrich discovered Intel devices with intel_gpu_top telemetry.
+    has_intel = any(gpu.get('vendor') == 'Intel' for gpu in devices)
+    intel_sample = {}
+    if has_intel:
+        try:
+            intel_sample = parse_intel_gpu_top(run(['intel_gpu_top', '-J', '-s', '1']))
+        except Exception:
+            intel_sample = {}
+    for gpu in devices:
+        if gpu.get('vendor') != 'Intel':
+            continue
+        card = merged.get(gpu['id'])
+        if card is None:
+            if not intel_sample:
+                continue
+            temps = hwmon_temperatures(gpu['path'], gpu['driver']) if gpu['driver'] else {}
+            card = {'index': 0, 'driverBackend': gpu.get('driver') or 'intel',
+                    'id': gpu['id'], 'vendor': 'Intel', 'name': gpu['name'],
+                    'core': temps.get('core'), 'junction': temps.get('junction'),
+                    'vram': temps.get('vram'), 'used': None, 'total': None,
+                    'load': None, 'memoryLoad': None, 'thermalSupport': 'unavailable',
+                    'temperatureSources': {'core': 'hwmon' if temps.get('core') is not None else None,
+                                          'junction': None, 'vram': None}}
+            if card['core'] is not None:
+                card['thermalSupport'] = 'driver-provided'
+            merged[gpu['id']] = card
+        if intel_sample:
+            if card.get('load') is None:
+                card['load'] = intel_sample.get('util_pct')
+            card['rc6_pct'] = intel_sample.get('rc6_pct')
+            card['power_w'] = intel_sample.get('power_w')
+            card['freq_mhz'] = intel_sample.get('freq_mhz')
+        card['sharedMemory'] = True
+
     inventory = []
     for gpu in devices:
         card = merged.get(gpu['id'])

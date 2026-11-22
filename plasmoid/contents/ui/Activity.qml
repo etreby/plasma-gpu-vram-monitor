@@ -59,7 +59,7 @@ Item {
     function shellQuote(value) { return "'" + value.replace(/'/g, "'\\''") + "'" }
     function temp(v) { return v === null || v === undefined ? "—" : Math.round(v) + "°" }
     function percent(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%" }
-    function memory(c) { return c.used === null || !c.total ? "—" : (c.used/1024).toFixed(1) + " / " + Math.round(c.total/1024) + " GiB" }
+    function memory(c) { if (c.sharedMemory) return c.used === null ? "Shared system memory" : (c.used/1024).toFixed(1) + " GiB shared"; return c.used === null || !c.total ? "—" : (c.used/1024).toFixed(1) + " / " + Math.round(c.total/1024) + " GiB" }
     function heat(v) { return v >= 95 ? PlasmaCore.Theme.negativeTextColor : v >= 80 ? PlasmaCore.Theme.neutralTextColor : PlasmaCore.Theme.textColor }
     function deviceStatus(device) {
         return device.status === "suspended" ? "Suspended" : device.status === "no-driver" ? "No driver bound" : "No readable sensors exposed by driver"
@@ -200,7 +200,7 @@ Item {
                 PC.Label { text: "GPU  " + (root.selectedCard && root.healthy ? root.percent(root.selectedCard.load) : "—"); font.bold: true; Layout.fillWidth: true }
                 PC.Label { text: "Core  " + (root.selectedCard && root.healthy ? root.temp(root.selectedCard.core) : "—") }
                 PC.Label { text: "Hotspot  " + (root.selectedCard && root.healthy ? root.temp(root.selectedCard.junction) : "—") }
-                PC.Label { text: "VRAM  " + (root.selectedCard && root.healthy ? root.temp(root.selectedCard.vram) : "—") }
+                PC.Label { text: "VRAM  " + (root.selectedCard && root.healthy ? (root.selectedCard.sharedMemory ? "Shared" : root.temp(root.selectedCard.vram)) : "—") }
             }
             ColumnLayout {
                 Layout.fillWidth: true
