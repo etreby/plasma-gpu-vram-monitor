@@ -3,6 +3,7 @@ import QtQuick.Layouts 1.15
 import QtQuick.Controls 2.15 as QQC
 import org.kde.plasma.core 2.0 as PlasmaCore
 import org.kde.plasma.components 3.0 as PC
+import org.kde.plasma.notifications 1.0 as PlasmaNotifications
 import org.kde.plasma.plasmoid 2.0
 
 Item {
@@ -16,7 +17,10 @@ Item {
     property bool tasksPaused: false
     property bool sampling: false
     property var taskCache: ({})
+    property var lastNotify: ({})
     readonly property bool wantsProcesses: plasmoid.expanded
+    function cfgInt(key, def) { var v = plasmoid.configuration[key]; return v !== undefined && v !== null ? parseInt(v) : def; }
+    function cfgBool(key, def) { var v = plasmoid.configuration[key]; return v !== undefined ? v : def; }
     readonly property var panelCards: cards.filter(function(c) { return !c.processOnly })
     readonly property var selectedCard: {
         for (var i = 0; i < cards.length; ++i) if (cards[i].id === selectedGPU) return cards[i]
@@ -61,6 +65,54 @@ Item {
     function percent(v) { return v === null || v === undefined ? "—" : Math.round(v) + "%" }
     function memory(c) { if (c.sharedMemory) return c.used === null ? "Shared system memory" : (c.used/1024).toFixed(1) + " GiB shared"; return c.used === null || !c.total ? "—" : (c.used/1024).toFixed(1) + " / " + Math.round(c.total/1024) + " GiB" }
     function heat(v) { return v >= 95 ? PlasmaCore.Theme.negativeTextColor : v >= 80 ? PlasmaCore.Theme.neutralTextColor : PlasmaCore.Theme.textColor }
+    function tempState(card) {
+        var temps = [];
+        if (card.core !== null && card.core !== undefined) temps.push(card.core);
+        if (card.junction !== null && card.junction !== undefined) temps.push(card.junction);
+        if (card.vram !== null && card.vram !== undefined) temps.push(card.vram);
+        var v = temps.length ? Math.max.apply(null, temps) : null;
+        if (v === null || v === undefined) return "ok";
+        var ct = root.cfgInt("criticalTemp", 95);
+        var wt = root.cfgInt("warningTemp", 80);
+        if (v >= ct) return "critical";
+        if (v >= wt) return "warning";
+        return "ok";
+    }
+    function vramState(card) {
+        var r = root.ratio(card);
+        if (!card.total || card.used === null || card.used === undefined) return "ok";
+        var cv = root.cfgInt("criticalVram", 95);
+        var wv = root.cfgInt("warningVram", 80);
+        var pct = r * 100;
+        if (pct >= cv) return "critical";
+        if (pct >= wv) return "warning";
+        return "ok";
+    }
+    function badgeState(card) {
+        var ts = root.tempState(card);
+        var vs = root.vramState(card);
+        if (ts === "critical" || vs === "critical") return "critical";
+        if (ts === "warning" || vs === "warning") return "warning";
+        return "ok";
+    }
+    function badgeColor(state) {
+        if (state === "critical") return PlasmaCore.Theme.negativeTextColor;
+        if (state === "warning") return PlasmaCore.Theme.neutralTextColor;
+        return PlasmaCore.Theme.positiveTextColor;
+    }
+    function fireNotification(card, state) {
+        if (!root.cfgBool("notifyEnabled", true)) return;
+        var title = "GPU Threshold Breach · " + state.toUpperCase();
+        var body = card.name + " · Core " + root.temp(card.core) + "C · VRAM " + root.temp(card.vram) + "C · "
+            + root.memory(card) + " VRAM";
+        var icon = state === "critical" ? "dialog-error" : "dialog-warning";
+        try {
+            var n = plasmaNotifications.createNotification(title, body, icon);
+            n.show();
+        } catch (e) {
+            // Native notifications unavailable on this session.
+        }
+    }
     function deviceStatus(device) {
         return device.status === "suspended" ? "Suspended" : device.status === "no-driver" ? "No driver bound" : "No readable sensors exposed by driver"
     }
@@ -135,7 +187,7 @@ Item {
                             Rectangle {
                                 width: parent.width * root.ratio(modelData)
                                 height: parent.height
-                                color: root.healthy ? PlasmaCore.Theme.highlightColor : root.secondary
+                                color: root.healthy ? root.badgeColor(root.badgeState(modelData)) : root.secondary
                             }
                             visible: root.healthy && modelData.total > 0
                         }
@@ -211,6 +263,48 @@ Item {
                     PC.Label { text: root.selectedCard ? "Thermals: " + root.selectedCard.thermalSupport : ""; color: root.selectedCard && root.selectedCard.thermalSupport === "experimental" ? PlasmaCore.Theme.neutralTextColor : root.secondary }
                 }
                 PC.ProgressBar { Layout.fillWidth: true; from: 0; to: 1; value: root.selectedCard && root.healthy ? root.ratio(root.selectedCard) : 0; Accessible.name: "Device VRAM allocation" }
+            }
+            PC.GroupBox {
+                Layout.fillWidth: true
+                title: "Thresholds & notifications"
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: units.smallSpacing
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.Label { text: "Warning temp (°C)"; Layout.fillWidth: true }
+                        PC.Slider { from: 0; to: 127; value: plasmoid.configuration.warningTemp; Layout.fillWidth: true; onValueChanged: plasmoid.configuration.warningTemp = value }
+                        PC.Label { text: plasmoid.configuration.warningTemp; Layout.preferredWidth: units.gridUnit * 2 }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.Label { text: "Critical temp (°C)"; Layout.fillWidth: true }
+                        PC.Slider { from: 0; to: 127; value: plasmoid.configuration.criticalTemp; Layout.fillWidth: true; onValueChanged: plasmoid.configuration.criticalTemp = value }
+                        PC.Label { text: plasmoid.configuration.criticalTemp; Layout.preferredWidth: units.gridUnit * 2 }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.Label { text: "Warning VRAM (%)"; Layout.fillWidth: true }
+                        PC.Slider { from: 0; to: 100; value: plasmoid.configuration.warningVram; Layout.fillWidth: true; onValueChanged: plasmoid.configuration.warningVram = value }
+                        PC.Label { text: plasmoid.configuration.warningVram; Layout.preferredWidth: units.gridUnit * 2 }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.Label { text: "Critical VRAM (%)"; Layout.fillWidth: true }
+                        PC.Slider { from: 0; to: 100; value: plasmoid.configuration.criticalVram; Layout.fillWidth: true; onValueChanged: plasmoid.configuration.criticalVram = value }
+                        PC.Label { text: plasmoid.configuration.criticalVram; Layout.preferredWidth: units.gridUnit * 2 }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.CheckBox { text: "Desktop notifications on breach"; checked: plasmoid.configuration.notifyEnabled; Layout.fillWidth: true; onCheckedChanged: plasmoid.configuration.notifyEnabled = checked }
+                        PC.Label { text: ""; Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PC.Label { text: "Notify throttle (s)"; Layout.fillWidth: true }
+                        PC.SpinBox { from: 0; to: 86400; value: plasmoid.configuration.notifyThrottleSec; Layout.fillWidth: true; onValueChanged: plasmoid.configuration.notifyThrottleSec = value }
+                    }
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -334,6 +428,9 @@ Item {
         }
     }
 
+    PlasmaNotifications.Notifications {
+        id: plasmaNotifications
+    }
     PlasmaCore.DataSource {
         id: process
         engine: "executable"
@@ -369,6 +466,28 @@ Item {
         onTriggered: {
             if (root.lastUpdate && Date.now() - root.lastUpdate > 15000) { root.healthy = false; root.problem = "GPU readings are stale" }
             root.requestSample()
+        }
+    }
+    Timer {
+        id: thresholdNotifyTimer
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: false
+        onTriggered: {
+            if (!root.cfgBool("notifyEnabled", true)) return;
+            var throttleSec = root.cfgInt("notifyThrottleSec", 300) * 1000;
+            var now = Date.now();
+            for (var i = 0; i < root.cards.length; ++i) {
+                var card = root.cards[i];
+                var state = root.badgeState(card);
+                if (state === "ok") continue;
+                var last = root.lastNotify[card.id] || 0;
+                if (now - last >= throttleSec) {
+                    root.lastNotify[card.id] = now;
+                    root.fireNotification(card, state);
+                }
+            }
         }
     }
 }

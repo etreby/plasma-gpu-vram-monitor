@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="plasma-applet-local.gpu.monitor"/>
+  <group name="Thresholds">
+    <entry name="warningTemp" type="Int">
+      <label>Warning temperature (°C)</label>
+      <default>80</default>
+      <min>0</min>
+      <max>127</max>
+    </entry>
+    <entry name="criticalTemp" type="Int">
+      <label>Critical temperature (°C)</label>
+      <default>95</default>
+      <min>0</min>
+      <max>127</max>
+    </entry>
+    <entry name="warningVram" type="Int">
+      <label>Warning VRAM usage (%)</label>
+      <default>80</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="criticalVram" type="Int">
+      <label>Critical VRAM usage (%)</label>
+      <default>95</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="notifyEnabled" type="Bool">
+      <label>Enable desktop notifications on threshold breach</label>
+      <default>true</default>
+    </entry>
+    <entry name="notifyThrottleSec" type="Int">
+      <label>Notification throttle (seconds)</label>
+      <default>300</default>
+      <min>0</min>
+      <max>86400</max>
+    </entry>
+  </group>
+</kcfg>
